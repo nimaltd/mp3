@@ -151,7 +151,7 @@ Run the same command again. Every file is replaced, and your settings in `mp3_co
 By default you get the newest code on `main`. To hold a project on one version, add `--ref` with a commit:
 
 ```bash
-libnima nimaltd/mp3 --ref 0000000
+libnima nimaltd/mp3 --ref 140d1b2
 ```
 
 ### Or copy the files in by hand
