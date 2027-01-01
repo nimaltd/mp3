@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Host unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The same command a developer runs locally. One definition of "run the
+      # tests", so CI and a workstation cannot drift apart.
+      - name: Build and test
+        run: python3 test/run_tests.py
+
+  arm-build:
+    name: Cross compile for Cortex-M
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # mp3 waits through osal, so it is built here against the real one, from
+      # its default branch, which is also what libNIMA fetches.
+      - name: Fetch osal
+        uses: actions/checkout@v7
+        with:
+          repository: nimaltd/osal
+          path: osal
+
+      # Third party action, pinned to the v1.13.0 commit rather than the tag, so
+      # the code that runs here cannot change without this line changing.
+      - name: Install arm-none-eabi-gcc
+        uses: carlosperate/arm-none-eabi-gcc-action@98c40e51546516419841748d3210c290df0d2c6c
+
+      # Proves the library builds for the targets it is written for. The test stub
+      # stands in for the application's main.h, and osal's own stubs for the RTOS
+      # headers. Defining the include guards of osal_config.h and mp3_config.h
+      # skips them, and the settings are given on the command line instead.
+      - name: Compile for each core and RTOS
+        run: |
+          for cpu in cortex-m3 cortex-m4 cortex-m7 cortex-m33; do
+            for rtos in NONE CMSIS_V1 CMSIS_V2 THREADX; do
+              CPU=$cpu RTOS=$rtos sh test/arm_build.sh
+            done
+          done
+
+      # DMA_LINKEDLIST is there with the DMA of the newer families, such as the H5, and
+      # SPI_DR_DR with the I2S of the older ones.
+      - name: Compile for each output, and for a build of every kind
+        run: |
+          for opt in -O0 -Og -Os -O2 -O3; do
+            for more in "" -DDMA_LINKEDLIST=0x80U -DSPI_DR_DR=1; do
+              for output in I2S SAI DAC PWM; do
+                OPT=$opt OUTPUT=$output MORE=$more sh test/arm_build.sh
+              done
+              OPT=$opt OUTPUT=I2S BITS=24 MORE=$more sh test/arm_build.sh
+              OPT=$opt OUTPUT=SAI BITS=24 MORE=$more sh test/arm_build.sh
+            done
+          done
+
+      - name: Compile for each input
+        run: |
+          for opt in -O0 -O2; do
+            for more in "" -DDMA_LINKEDLIST=0x80U -DSPI_DR_DR=1; do
+              for input in "I2S 16" "I2S 24" "SAI 16" "SAI 32" "ADC 12" "PDM 16"; do
+                OPT=$opt OUTPUT=NONE INPUT=${input% *} IN_BITS=${input#* } MORE=$more \
+                    sh test/arm_build.sh
+              done
+            done
+          done
+
+      - name: The tables are the ones the script makes
+        run: python3 test/make_tables.py --check

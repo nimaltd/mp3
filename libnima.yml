@@ -1,0 +1,71 @@
+# Read by libNIMA. See https://github.com/nimaltd/libNIMA
+#
+# The version is written here only. libNIMA makes src/mp3_version.h from it
+# on every install. The copy in the repository is for those who use the code
+# without libNIMA, and --lint says when the two differ.
+
+name: mp3
+version: 1.0.0
+version_header: src/mp3_version.h
+description: MP3 player and recorder on the STM32 HAL, over I2S, SAI, PDM, the DAC, PWM and the ADC
+repository: https://github.com/nimaltd/mp3
+license: Apache-2.0
+
+# The projects it is installed into: STM32, made by CubeMX.
+platform: stm32
+
+# What this library is.
+# kind:     driver, middleware, rtos, protocol, filesystem, utility, bsp
+# category: sensor, storage, display, communication, wireless, rtos, timing,
+#           power, input, math, system
+kind: middleware
+category: system
+
+# Capabilities this library gives other libraries. An RTOS would say [rtos].
+provides: []
+
+# What the project has to offer before this library works.
+requires:
+  libnima: 1.5.0       # the oldest libNIMA that reads this file
+  libraries:
+    - nimaltd/osal >= 1.1.0   # the waits, bare metal or RTOS
+  peripherals:
+    - type: dma
+      count: 1
+      note: one channel in circular mode with its interrupt on for what MP3_OUTPUT names, and one for what MP3_INPUT names
+
+stm32:
+  requires:
+    hal: true                 # HAL DMA and the output, and the tick
+    cmsis: false
+    rtos: optional            # none, or FreeRTOS or ThreadX, set in osal_config.h
+    hal_modules: [dma]        # must be enabled in stm32xxxx_hal_conf.h
+    c_standard: c11
+
+# Every file keeps the path it has here, so src/ lands in the user's project
+# just as it sits.
+
+headers:
+  - src/mp3.h
+  - src/mp3_config.h          # replaced on install, its USER CODE section kept
+  - src/mp3_priv.h
+sources:
+  - src/mp3.c
+  - src/mp3_stream.c
+  - src/mp3_decoder.c
+  - src/mp3_tables.c
+  - src/mp3_sound.c
+  - src/mp3_output.c
+  - src/mp3_encoder.c
+  - src/mp3_analysis.c
+  - src/mp3_quantizer.c
+  - src/mp3_record.c
+  - src/mp3_input.c
+  - src/mp3_pdm.c
+
+# Copied as they are, alongside the code.
+extras:
+  - LICENSE.md
+  - NOTICE
+  - README.md
+  - CHANGELOG.md
